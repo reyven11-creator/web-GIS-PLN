@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebGIS Deteksi dan Perbaikan Data Lokasi Pelanggan Listrik</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#fff;--bg2:#f5f6f8;--tx:#1d2330;--mut:#5b6472;--ln:#dde1e7;--ac:#0b5cad}
+@media(prefers-color-scheme:dark){:root{--bg:#161a22;--bg2:#1e232e;--tx:#e8ebf0;--mut:#9aa3b2;--ln:#2e3542;--ac:#5aa9f0}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;color:var(--tx);background:var(--bg);height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--ln);background:var(--bg2);flex-wrap:wrap}header h1{font-size:15px;margin:0}
+nav{display:flex;gap:4px;margin-left:auto}nav button{width:auto;margin:0;background:none;color:var(--tx);border:1px solid transparent;padding:5px 12px}nav button[aria-selected=true]{background:var(--ac);color:#fff}
+.wrap{flex:1;display:flex;min-height:0}#side{width:350px;min-width:350px;overflow-y:auto;padding:12px;border-right:1px solid var(--ln);background:var(--bg2)}main{flex:1;min-width:0;display:flex;flex-direction:column}
+section{flex:1;min-height:0;overflow:auto}#v-peta{display:flex;flex-direction:column;overflow:hidden}#map{flex:1;min-height:300px}.pad{padding:14px;max-width:920px}
+h2{font-size:12px;margin:14px 0 6px;text-transform:uppercase;color:var(--mut);letter-spacing:.04em}label{display:block;margin:6px 0 2px;font-size:12px;color:var(--mut)}
+input,select,button{width:100%;padding:6px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:4px}button{cursor:pointer;margin-top:8px;background:var(--ac);color:#fff;border:0}button.sec{background:var(--bg);color:var(--ac);border:1px solid var(--ac)}button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:6px}.row>*{flex:1}.chk{display:flex;align-items:center;gap:6px;margin:5px 0}.chk input{width:auto}small,.mut{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 10px}td,th{padding:4px;border-bottom:1px solid var(--ln);text-align:left}th{background:var(--bg2)}td.n{text-align:right}
+.kpi{display:flex;gap:8px;padding:8px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}.kpi div{flex:1;min-width:110px;background:var(--bg2);border-radius:6px;padding:6px 10px;border-left:4px solid var(--c)}.kpi b{display:block;font-size:18px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}.warn{background:#fff3cd;color:#533f03;padding:6px;border-radius:4px;font-size:12px;margin-top:6px}#msg{color:#c0392b;font-size:12px;margin-top:6px}
+#bar{height:4px;background:var(--ln);margin-top:8px;border-radius:2px;overflow:hidden;display:none}#bar i{display:block;height:100%;width:30%;background:var(--ac);animation:mv 1.1s linear infinite}@keyframes mv{from{margin-left:-30%}to{margin-left:100%}}
+.card{border:1px solid var(--ln);border-radius:6px;padding:10px;background:var(--bg2);margin:8px 0}.seg{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--ln)}.seg i{display:block}
+a{text-decoration:none}@media(max-width:800px){.wrap{flex-direction:column-reverse}#side{width:100%;min-width:0;max-height:42vh}}
+.auth{margin-left:8px}.auth button{width:auto;margin:0;padding:5px 10px}.login-dialog{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:10000}.login-dialog.open{display:flex}.login-card{width:min(360px,calc(100vw - 24px));padding:18px;border-radius:8px;background:var(--bg);box-shadow:0 8px 30px rgba(0,0,0,.25)}.login-card h2{margin-top:0}.login-card .row button{width:auto}.login-error{color:#c0392b;min-height:18px;font-size:12px}
+</style></head><body>
+<header><h1>WebGIS Deteksi dan Perbaikan Data Lokasi Pelanggan Listrik <small>· PLN UP3 Manado (v2)</small></h1>
+<nav role="tablist" aria-label="Tampilan"><button role="tab" aria-selected="true" data-v="peta">Peta</button><button role="tab" aria-selected="false" data-v="ring">Ringkasan</button><button role="tab" aria-selected="false" data-v="eval">Evaluasi</button><button role="tab" aria-selected="false" data-v="ver">Verifikasi</button></nav>
+<div class="auth"><span id="roleLabel" class="mut">Mode publik</span> <button type="button" id="loginOpen" class="sec">Login admin</button> <button type="button" id="logoutBtn" class="sec" hidden>Logout</button></div>
+</header>
+<div class="login-dialog" id="loginDialog" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><div class="login-card"><h2 id="loginTitle">Login Administrator</h2><label>Username</label><input id="loginUser" autocomplete="username"><label>Password</label><input id="loginPass" type="password" autocomplete="current-password"><div id="loginError" class="login-error"></div><div class="row"><button id="loginSubmit">Masuk</button><button type="button" id="loginCancel" class="sec">Batal</button></div></div></div>
+<div class="wrap">
+<aside id="side" aria-label="Panel kontrol">
+<div id="adminImport" hidden>
+<h2>1. Impor data</h2>
+<form id="f">
+<label for="fd">Dataset pelanggan (.xlsx / .csv)</label><input id="fd" type="file" name="data" accept=".xlsx,.xls,.csv"><div id="prev" class="mut" style="font-size:12px;margin-top:4px"></div>
+<label for="fp">Poligon batas wilayah (.geojson), opsional</label><input id="fp" type="file" name="poligon" accept=".geojson,.json">
+<details><summary class="mut" style="cursor:pointer;margin-top:6px">Pengaturan lanjutan (poligon, metode &amp; rentang)</summary>
+<label>Urutan pemulihan label</label>
+<select name="urutan_label">
+  <option value="modus_knn_pip" selected>Modus gardu → kNN → Point-in-Polygon (Rekomendasi)</option>
+  <option value="pip_knn">Point-in-Polygon → kNN (Pipeline awal)</option>
+</select>
+<label>Ambang validasi IQR intra-gardu</label>
+<select name="mode_iqr">
+  <option value="per_gardu" selected>IQR per gardu (fallback global)</option>
+  <option value="global">IQR global seluruh gardu</option>
+</select>
+<div class="row"><div><label>Kab/kota</label><input name="prop_kab" value="KABKOT"></div><div><label>Kecamatan</label><input name="prop_kec" value="KECAMATAN"></div><div><label>Desa</label><input name="prop_kel" value="DESA"></div></div>
+<div class="row"><div><label>Lintang min–maks</label><input name="lat_min" value="0.2"><input name="lat_max" value="2.2"></div><div><label>Bujur min–maks</label><input name="lon_min" value="123.5"><input name="lon_max" value="125.6"></div></div></details>
+<div class="row"><div><label title="Radius ketetanggaan DBSCAN dalam meter.">eps (meter) ⓘ</label><input name="eps" type="number" value="300"></div><div><label title="Jumlah minimum titik dalam radius eps agar membentuk klaster.">MinPts ⓘ</label><input name="minpts" type="number" value="3"></div></div>
+<div class="chk"><input type="checkbox" name="cari_param" value="1" id="cp"><label for="cp" style="margin:0">Cari eps/MinPts otomatis (lebih lama)</label></div>
+<button id="go">Jalankan pipeline</button><button type="button" class="sec" id="demo">Coba dengan data demo</button><div id="bar" role="progressbar" aria-label="Memproses"><i></i></div><div id="msg" role="alert"></div>
+</form>
+</div>
+</aside>
+<main>
+<section id="v-peta"><div class="kpi" id="kpi" aria-live="polite"></div><div id="map" role="application" aria-label="Peta titik pelanggan"></div></section>
+<section id="v-ring" hidden><div class="pad"><h2>Distribusi status</h2><div id="segAll"></div><h2>Status menurut kabupaten/kota</h2><div id="perKab"></div><h2>Ringkasan audit dan pemulihan</h2><table id="ring"></table><h2>Jumlah data menurut wilayah</h2><table id="wil"></table><div id="gridBox" hidden><h2>Grid parameter DBSCAN (10 teratas)</h2><table id="grid"></table></div></div></section>
+<section id="v-eval" hidden><div class="pad"><h2>Holdout per gardu (dengan buffer spasial anti-leakage)</h2><button class="sec" id="ev" style="width:auto">Hitung evaluasi</button><table id="evt"></table><h2>DBSCAN vs LOF vs Isolation Forest (data injeksi)</h2><button class="sec" id="pb" style="width:auto">Bandingkan metode</button><table id="pbt"></table></div></section>
+<section id="v-ver" hidden><div class="pad"><h2>Verifikasi sampel kandidat</h2><p class="mut">Ambil sampel berstrata (30 terkonfirmasi dan 30 tidak terkonfirmasi), lalu nilai apakah posisi titik wajar terhadap gardu dan wilayahnya. Hasil dipakai untuk menaksir precision validasi.</p>
+<button id="vs" style="width:auto">Ambil sampel</button> <a href="/unduh/verifikasi"><button class="sec" style="width:auto" type="button">Unduh penilaian</button></a><div id="vc"></div><div id="vr"></div></div></section>
+</main></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const W={"valid":"#009E73","kesalahan terkonfirmasi":"#D55E00","hasil estimasi":"#0072B2","unresolved":"#7f7f7f"};
+const SY={"valid":{r:3,w:0,c:"#000"},"kesalahan terkonfirmasi":{r:7,w:2.5,c:"#000"},"hasil estimasi":{r:5,w:1.5,c:"#fff"},"unresolved":{r:5,w:2,c:"#000",fo:.25}};
+const YK={"tinggi":"#009E73","sedang":"#E69F00","rendah":"#CC79A7","-":"#7f7f7f"};
+const $=id=>document.getElementById(id),esc=s=>String(s??"-").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>typeof n==="number"?n.toLocaleString("id"):esc(n);
+const kv=o=>Object.entries(o).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v)}</td></tr>`).join("");
+const tabel=r=>r&&r.length?"<tr>"+Object.keys(r[0]).map(k=>`<th>${esc(k)}</th>`).join("")+"</tr>"+r.map(x=>"<tr>"+Object.values(x).map(v=>`<td class="${typeof v==="number"?"n":""}">${fmt(v)}</td>`).join("")+"</tr>").join(""):"";
+const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h},70%,45%)`};
+const map=L.map("map",{preferCanvas:true}).setView([1.3,124.9],9);
+const OSM=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(map);
+const SAT=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Esri World Imagery"});
+const LGT=L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap, CARTO"});
+L.control.layers({"Peta jalan (OSM)":OSM,"Citra satelit":SAT,"Peta terang":LGT}).addTo(map);L.control.scale({imperial:false}).addTo(map);
+const cv=L.canvas({padding:.5});let layer=L.layerGroup().addTo(map),garduLayer=L.layerGroup().addTo(map),sel=L.layerGroup().addTo(map),polyL=null,first=true,D=null,PT=[],GD=[];const aktif=new Set(Object.keys(W));
+function seg(o,tot){return `<div class="seg" role="img" aria-label="Distribusi status">${Object.keys(W).map(k=>`<i title="${k}: ${fmt(o[k]||0)}" style="width:${(o[k]||0)/tot*100}%;background:${W[k]}"></i>`).join("")}</div>`}
+function ringkasan(j){D=j;const tot=Object.values(j.status).reduce((a,b)=>a+b,0);
+$("kpi").innerHTML=`<div style="--c:#555"><small>Total rekaman</small><b>${fmt(tot)}</b></div>`+Object.keys(W).map(k=>`<div style="--c:${W[k]}"><small>${k}</small><b>${fmt(j.status[k]||0)}</b><small>${((j.status[k]||0)/tot*100).toFixed(2).replace(".",",")}%</small></div>`).join("");
+$("segAll").innerHTML=seg(j.status,tot)+`<table>${Object.keys(W).map(k=>`<tr><td><span class="sw" style="background:${W[k]}"></span>${k}</td><td class="n">${fmt(j.status[k]||0)}</td></tr>`).join("")}</table>`;
+$("perKab").innerHTML=j.per_kab.map(r=>{const t=Object.keys(W).reduce((a,k)=>a+(r[k]||0),0);return `<div style="margin:6px 0"><small>${esc(r.kab_final)} · ${fmt(t)}</small>${seg(r,t)}</div>`}).join("");
+ $("ring").innerHTML=kv(j.ringkas);$("wil").innerHTML=tabel(j.wilayah);$("gridBox").hidden=!j.grid;$("grid").innerHTML=tabel(j.grid);$("evt").innerHTML=$("pbt").innerHTML=""}
+function gaya(t){const s=SY[t.status]||SY.unresolved;return {renderer:cv,radius:s.r,color:s.c,fillColor:W[t.status]||W.unresolved,fillOpacity:s.fo||.85,weight:s.w}}
+function pop(t){return `<b>${esc(t.gardu)}</b><br>Status: ${esc(t.status)}${t.kode?` (kode ${esc(t.kode)})`:""}<br>Sumber: ${esc(t.sumber)} (${esc(t.yakin)})<br>Titik lokasi asli: ${t.la==null?"kosong":esc(t.la+", "+t.lo)}<br>Radius ketidakpastian: ${t.rad??"-"} m<br>Klaster: ${esc(t.kl||"-")}<br>${esc(t.kab)} / ${esc(t.kec)} / ${esc(t.kel)}`}
+function pilih(t){sel.clearLayers();if(t.rad>0)L.circle([t.lat,t.lon],{radius:t.rad,color:"#E69F00",weight:2,fillOpacity:.08}).addTo(sel);
+if(t.la!=null&&(t.la!==t.lat||t.lo!==t.lon)&&map.distance([t.la,t.lo],[t.lat,t.lon])<100000){L.polyline([[t.la,t.lo],[t.lat,t.lon]],{color:"#D55E00",dashArray:"6 6",weight:2}).addTo(sel);L.circleMarker([t.la,t.lo],{radius:7,color:"#D55E00",fillOpacity:0,weight:3}).bindTooltip("titik asli").addTo(sel)}}
+function gambar(){layer.clearLayers();garduLayer.clearLayers();sel.clearLayers();const b=[];
+PT.forEach(t=>{L.circleMarker([t.lat,t.lon],gaya(t)).bindPopup(()=>pop(t)).on("click",()=>pilih(t)).addTo(layer);b.push([t.lat,t.lon])});
+const gIcon=L.divIcon({className:"",html:'<div style="width:10px;height:10px;background:#111;border:2px solid #fff;box-shadow:0 0 2px #000"></div>',iconSize:[10,10],iconAnchor:[5,5]});
+GD.forEach(g=>{L.marker([g.lat,g.lon],{icon:gIcon}).bindPopup(`<b>Gardu: ${esc(g.gardu)}</b><br>Jumlah pelanggan: ${fmt(g.jumlah)}<br>${esc(g.kab)} / ${esc(g.kec)}`).addTo(garduLayer)});
+if(first&&b.length){map.fitBounds(b);first=false}}
+async function muat(){const p=new URLSearchParams();aktif.forEach(s=>p.append("status",s));
+const r=await (await fetch("/api/titik?"+p)).json();PT=r.titik;GD=r.gardu||[];gambar();if(polyL){map.removeLayer(polyL);polyL=null}if(r.poligon)polyL=L.geoJSON(r.poligon,{style:{color:"#444",weight:1,fill:false}}).addTo(map)}
+async function muatAuth(){
+  const r=await fetch("/api/auth").then(r=>r.json());
+  const admin=r.role==="admin";
+  $("roleLabel").textContent=admin?`Admin: ${esc(r.username||"admin")}`:"Mode publik";
+  $("loginOpen").hidden=admin;$("logoutBtn").hidden=!admin;$("adminImport").hidden=!admin;
+  document.querySelectorAll("nav button[data-v='eval'],nav button[data-v='ver']").forEach(b=>b.hidden=!admin);
+  $("v-eval").hidden=!admin;$("v-ver").hidden=!admin;
+}
+$("loginOpen").onclick=()=>{$("loginDialog").classList.add("open");$("loginUser").focus()};
+$("loginCancel").onclick=()=>$("loginDialog").classList.remove("open");
+$("loginSubmit").onclick=async()=>{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})});const j=await r.json();if(!r.ok){$("loginError").textContent=j.error||"Login gagal";return}$("loginError").textContent="";$("loginPass").value="";$("loginDialog").classList.remove("open");await muatAuth();};
+$("logoutBtn").onclick=async()=>{await fetch("/api/logout",{method:"POST"});await muatAuth();document.querySelector("nav button[data-v='peta']").click()};
+muatAuth();
+async function jalan(demo){$("msg").textContent="";$("go").disabled=$("demo").disabled=true;$("bar").style.display="block";const t0=Date.now(),tm=setInterval(()=>$("go").textContent=`Memproses… ${Math.round((Date.now()-t0)/1000)} dtk`,500);
+try{const fd=new FormData($("f"));if(demo)fd.set("demo","1");const r=await fetch("/api/proses",{method:"POST",body:fd});const j=await jsonResp(r);if(!r.ok){$("msg").textContent=j.error||"Terjadi kesalahan.";return}
+first=true;ringkasan(j);await muat()}catch(e){$("msg").textContent="Gagal: "+e}finally{clearInterval(tm);$("go").disabled=$("demo").disabled=false;$("go").textContent="Jalankan pipeline";$("bar").style.display="none"}}
+$("f").onsubmit=e=>{e.preventDefault();jalan(false)};$("demo").onclick=()=>jalan(true);
+$("fd").onchange=async()=>{const f=$("fd").files[0];if(!f)return;const fd=new FormData();fd.append("data",f);$("prev").textContent="Membaca berkas…";const j=await (await fetch("/api/pratinjau",{method:"POST",body:fd})).json();
+$("prev").innerHTML=j.error?`<span style="color:#c0392b">${esc(j.error)}</span>`:`${fmt(j.baris)} baris, ${j.kolom.length} kolom. ${j.hilang_wajib.length?`<b style="color:#c0392b">Kolom wajib hilang: ${j.hilang_wajib.join(", ")}</b>`:"Kolom wajib lengkap."}${j.hilang_saran.length?` Kolom disarankan tidak ada: ${j.hilang_saran.join(", ")}.`:""}`;$("go").disabled=!!(j.error||j.hilang_wajib?.length)};
+$("ev").onclick=async()=>{$("ev").disabled=true;try{$("evt").innerHTML=kv(await (await fetch("/api/evaluasi",{method:"POST"})).json())}finally{$("ev").disabled=false}};
+$("pb").onclick=async()=>{$("pb").disabled=true;$("pb").textContent="Menghitung…";try{$("pbt").innerHTML=tabel(await (await fetch("/api/perbandingan",{method:"POST"})).json())}finally{$("pb").disabled=false;$("pb").textContent="Bandingkan metode"}};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected",x===b));["peta","ring","eval","ver"].forEach(v=>$("v-"+v).hidden=v!==b.dataset.v);if(b.dataset.v==="peta")setTimeout(()=>map.invalidateSize(),50)});
+let V={l:[],i:0,v:{}};
+$("vs").onclick=async()=>{const j=await (await fetch("/api/sampel")).json();if(j.error){alert(j.error);return}V={l:j.sampel,i:0,v:j.verif};kartu()};
+function kartu(){const t=V.l[V.i];if(!t){$("vc").innerHTML="<p>Sampel kosong.</p>";return}const n=Object.keys(V.v).length;
+$("vc").innerHTML=`<div class="card"><b>${V.i+1} / ${V.l.length}</b> · ${esc(t.kelompok)}<br>Gardu ${esc(t.gardu)} · ${esc(t.kab)} / ${esc(t.kec)}<br>${t.lat}, ${t.lon}<br><small>Sudah dinilai: ${n}${V.v[t.id]?` · penilaian ini: ${esc(V.v[t.id].nilai)}`:""}</small>
+<div class="row"><button data-n="wajar">Wajar</button><button data-n="tidak wajar" style="background:#D55E00">Tidak wajar</button><button class="sec" data-n="lewati">Lewati</button></div><div class="row"><button class="sec" id="pv">‹ Sebelumnya</button></div></div>`;
+map.setView([t.lat,t.lon],17);sel.clearLayers();L.circleMarker([t.lat,t.lon],{radius:10,color:"#E69F00",weight:3,fillOpacity:0}).addTo(sel);
+$("vc").querySelectorAll("[data-n]").forEach(b=>b.onclick=async()=>{if(b.dataset.n!=="lewati"){const r=await (await fetch("/api/verifikasi",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:t.id,nilai:b.dataset.n,kelompok:t.kelompok})})).json();V.v[t.id]={nilai:b.dataset.n};
+$("vr").innerHTML=`<table><tr><th>Kelompok</th><th>Dinilai</th><th>Tidak wajar</th><th>%</th></tr><tr><td>Terkonfirmasi (precision validasi)</td><td>${r.terkonfirmasi.dinilai}</td><td>${r.terkonfirmasi.tidak_wajar}</td><td>${r.terkonfirmasi.persen??"-"}</td></tr><tr><td>Tidak terkonfirmasi (kesalahan terlewat)</td><td>${r.tidak_terkonfirmasi.dinilai}</td><td>${r.tidak_terkonfirmasi.tidak_wajar}</td><td>${r.tidak_terkonfirmasi.persen??"-"}</td></tr></table>`}
+if(V.i<V.l.length-1)V.i++;kartu()});$("pv").onclick=()=>{if(V.i>0)V.i--;kartu()}}
+async function jsonResp(r){const t=await r.text();if(!t)throw new Error(`Server tidak mengembalikan data (HTTP ${r.status})`);try{return JSON.parse(t)}catch(e){throw new Error(`Respons server bukan JSON (HTTP ${r.status})`)}}
+fetch("/api/state").then(r=>r.json()).then(async j=>{if(j&&j.status){ringkasan(j);await muat()}});
+</script></body></html>
