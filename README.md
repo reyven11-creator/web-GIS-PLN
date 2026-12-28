@@ -12,9 +12,18 @@ pinned: false
 
 WebGIS untuk deteksi dan perbaikan data lokasi pelanggan listrik.
 
-## Konfigurasi Space
+## Deployment ke Hugging Face Spaces
 
-Atur dua secrets berikut di **Settings → Variables and secrets** sebelum menjalankan aplikasi:
+Buat Space baru dengan SDK **Docker** dan hardware **CPU Basic (free)**. Di pengaturan repositori GitHub, tambahkan:
+
+- Repository variable `HF_SPACE` dengan nilai `username/nama-space`.
+- Repository secret `HF_TOKEN` berupa token Hugging Face dengan izin tulis ke Space.
+
+Workflow GitHub Actions akan mengirim branch `main` ke Space secara otomatis. Token deployment disimpan sebagai secret GitHub; jangan masukkan ke kode atau chat.
+
+## Secrets aplikasi
+
+Atur secrets berikut di **Settings → Variables and secrets** pada Space:
 
 - `ADMIN_USERNAME`: username administrator.
 - `ADMIN_PASSWORD`: password administrator yang kuat.

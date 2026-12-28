@@ -1,0 +1,32 @@
+name: Deploy to Hugging Face Spaces
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ vars.HF_SPACE != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Push to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "Set the HF_TOKEN repository secret before deploying."
+            exit 1
+          fi
+          git config credential.helper "store --file=$HOME/.git-credentials"
+          printf 'https://user:%s@huggingface.co\n' "$HF_TOKEN" > "$HOME/.git-credentials"
+          trap 'rm -f "$HOME/.git-credentials"' EXIT
+          git remote add huggingface "https://huggingface.co/spaces/${HF_SPACE}"
+          git push --force huggingface HEAD:main
