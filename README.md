@@ -12,6 +12,10 @@ pinned: false
 
 WebGIS untuk deteksi dan perbaikan data lokasi pelanggan listrik.
 
+## GitHub Pages
+
+GitHub Pages menyajikan pratinjau peta statis dengan data demo sintetis saja. Upload dataset, pemrosesan Flask, login admin, evaluasi, dan verifikasi tidak berjalan di Pages. Workflow **Deploy static demo to GitHub Pages** mempublikasikan folder `docs/` saat ada push ke `main`; aktifkan **Settings → Pages → Source: GitHub Actions** untuk deploy pertama.
+
 ## Deployment ke Hugging Face Spaces
 
 Buat Space baru dengan SDK **Docker** dan hardware **CPU Basic (free)**. Di pengaturan repositori GitHub, tambahkan:
