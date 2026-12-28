@@ -19,7 +19,7 @@ Buat Space baru dengan SDK **Docker** dan hardware **CPU Basic (free)**. Di peng
 - Repository variable `HF_SPACE` dengan nilai `username/nama-space`.
 - Repository secret `HF_TOKEN` berupa token Hugging Face dengan izin tulis ke Space.
 
-Workflow GitHub Actions akan mengirim branch `main` ke Space secara otomatis. Token deployment disimpan sebagai secret GitHub; jangan masukkan ke kode atau chat.
+Setelah membuat variable dan secret, jalankan **Deploy to Hugging Face Spaces** dari tab **Actions → Run workflow** untuk deploy pertama. Push berikutnya ke `main` akan dideploy otomatis. Token deployment disimpan sebagai secret GitHub; jangan masukkan ke kode atau chat.
 
 ## Secrets aplikasi
 
